@@ -291,6 +291,15 @@ func notes(l Licence, p Policy, a Assessment) []string {
 			" from the date of issue, ending "+map[bool]string{true: "the day before the anniversary", false: "on the anniversary"}[p.EndsDayBefore()]+
 			". Enter the end date endorsed on the authorisation and this convention is not used.")
 	}
+	if a.Period.AutoExtension != "" {
+		out = append(out, "The obligation period now ends "+a.Period.Ends.Human()+", moved there automatically by "+a.Period.AutoExtension+
+			": a period expiring from 1 March 2026 to 31 May 2026, original or already extended, runs to 31 August 2026 with no application or fee, and exports up to that day count. A composition fee already paid is not refunded. Check that your Regional Authority shows the same date.")
+	}
+	for _, b := range a.Period.Blocks {
+		if b.AutoExtension != "" && b.Window.To != a.Period.Ends {
+			out = append(out, "Block "+itoa(b.No)+" now ends "+b.Window.To.Human()+", moved there automatically by "+b.AutoExtension+".")
+		}
+	}
 	if a.Period.Disagreement != "" {
 		out = append(out, a.Period.Disagreement)
 	}

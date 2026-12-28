@@ -737,3 +737,18 @@ func realisedShip(date, fob string) Shipment {
 	s.BRCNo = "BRC-" + date
 	return s
 }
+
+func TestAnExportUpTo31August2026CountsWhenThePeriodWasAutoExtended(t *testing.T) {
+	l := Licence{
+		Scheme: SchemeAdvanceAuthorisation, IssuedOn: MustDate("2024-09-01"),
+		EOValueEndorsed: MustMoney("1,00,00,000"), EOPeriodEndEndorsed: MustDate("2026-04-30"),
+		Shipments: []Shipment{realisedShip("2026-03-15", "40,00,000"), realisedShip("2026-08-31", "60,00,000")},
+	}.Normalise()
+	a := Assess(l, MustDate("2026-12-29"))
+	if a.Specific.Counted != MustMoney("1,00,00,000") {
+		t.Fatalf("both exports, the second on 31 August 2026, should count: %s", a.Specific.Counted)
+	}
+	if !strings.Contains(strings.Join(a.Notes, " "), "51/2025-26") {
+		t.Errorf("the notes do not say the period was extended automatically")
+	}
+}

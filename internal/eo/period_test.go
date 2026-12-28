@@ -1,6 +1,9 @@
 package eo
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestDerivePeriodEnd(t *testing.T) {
 	cases := []struct {
@@ -341,5 +344,59 @@ func TestStatusAndSourceTitles(t *testing.T) {
 	}
 	if got := (DateSource("x")).Title(); got != "x" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestAutomaticExtensionOfMarchToMay2026(t *testing.T) {
+	aa := func(endorsed string) Licence {
+		return Licence{
+			Scheme: SchemeAdvanceAuthorisation, IssuedOn: MustDate("2024-09-01"),
+			EOValueEndorsed: MustMoney("1,00,00,000"), EOPeriodEndEndorsed: MustDate(endorsed),
+		}.Normalise()
+	}
+	cases := []struct {
+		endorsed, want string
+		source         DateSource
+	}{
+		{"2026-02-28", "2026-02-28", SourceEndorsed},     // the day before the window: not moved
+		{"2026-03-01", "2026-08-31", SourceAutoExtended}, // first day of the window
+		{"2026-05-31", "2026-08-31", SourceAutoExtended}, // last day of the window
+		{"2026-06-01", "2026-06-01", SourceEndorsed},     // the day after: not moved
+	}
+	for _, c := range cases {
+		plan := PlanPeriod(aa(c.endorsed))
+		if plan.Ends.String() != c.want || plan.EndsSource != c.source {
+			t.Errorf("an end of %s became %s (%s), want %s (%s)", c.endorsed, plan.Ends, plan.EndsSource, c.want, c.source)
+		}
+		if (c.source == SourceAutoExtended) != strings.Contains(plan.AutoExtension, "51/2025-26") {
+			t.Errorf("an end of %s: the auto-extension source is %q", c.endorsed, plan.AutoExtension)
+		}
+	}
+
+	// "Original or already extended": an extension that landed in the window
+	// is moved on; one already past 31 August 2026 is left alone.
+	l := aa("2025-12-31")
+	l.Extensions = []Extension{{Kind: ExtensionOverall, NewEndsOn: MustDate("2026-04-30")}}
+	if plan := PlanPeriod(l.Normalise()); plan.Ends.String() != "2026-08-31" || plan.EndsSource != SourceAutoExtended {
+		t.Errorf("an extension to 30 April 2026 should be moved to 31 August 2026, got %s (%s)", plan.Ends, plan.EndsSource)
+	}
+	l = aa("2026-04-30")
+	l.Extensions = []Extension{{Kind: ExtensionOverall, NewEndsOn: MustDate("2026-10-31")}}
+	if plan := PlanPeriod(l.Normalise()); plan.Ends.String() != "2026-10-31" || plan.EndsSource != SourceExtended {
+		t.Errorf("a granted extension past 31 August 2026 governs, got %s (%s)", plan.Ends, plan.EndsSource)
+	}
+
+	// An EPCG block-wise period: issued 2 March 2022, block 1 (four years)
+	// ends 1 March 2026 and is moved; the overall period is not.
+	plan := PlanPeriod(epcgSkeleton("2022-03-02"))
+	if b1 := plan.Blocks[0]; b1.Window.To.String() != "2026-08-31" || b1.EndsSource != SourceAutoExtended {
+		t.Errorf("block 1 ending 1 March 2026 should run to 31 August 2026, got %s (%s)", b1.Window.To, b1.EndsSource)
+	}
+	if b2 := plan.Blocks[1]; b2.Window.From.String() != "2026-09-01" || plan.Ends.String() != "2028-03-01" {
+		t.Errorf("block 2 should start 1 September 2026 and the period end 1 March 2028: %s, %s", b2.Window.From, plan.Ends)
+	}
+	// Issued 1 March 2022: block 1 ends 28 February 2026, outside the window.
+	if b1 := PlanPeriod(epcgSkeleton("2022-03-01")).Blocks[0]; b1.Window.To.String() != "2026-02-28" {
+		t.Errorf("block 1 ending 28 February 2026 must not move, got %s", b1.Window.To)
 	}
 }

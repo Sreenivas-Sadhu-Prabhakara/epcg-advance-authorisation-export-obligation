@@ -6,6 +6,8 @@ It serves a small web interface on the machine it runs on and keeps your licence
 
 Explainer site: <https://sreenivas-sadhu-prabhakara.github.io/epcg-advance-authorisation-export-obligation/>
 
+Part of [Open MSME](https://sreenivas-sadhu-prabhakara.github.io/openmsme/), open-source tools for micro and small businesses in India and the Philippines.
+
 ## What it does
 
 You imported a machine at nil duty and owe six times the duty saved in exports over six years. You have shipped more than that, and you are still less than half way — because an EPCG obligation is discharged **over and above** the average level of your own exports of the same and similar products in the preceding three licensing years, and that average has to be maintained in every financial year. Only the *excess* counts, year by year. That is the most expensive misunderstanding in the scheme, and it is what this tool exists to show.
@@ -32,6 +34,12 @@ The **Foreign Trade Policy 2023** and its **Handbook of Procedures 2023**, notif
 The provisions computed on include FTP 5.01(b) (six times the duty saved, in six years), FTP 5.04(c) (the average export obligation), HBP 5.13(a) (the block-wise milestone), HBP 5.18 (offsetting a year's shortfall against another year's excess), FTP 5.04(d), 5.09, 5.10, 5.11 and 5.04(l) (the reduced obligations, the early-fulfilment condonation, and the fact that only one may be taken), HBP 5.04(a) and Notification 26/2023-Customs condition (8) (the installation certificate, on two divergent deadlines), HBP 5.20(a) (redemption in ANF 5B), HBP 4.40(a) (the eighteen-month Advance Authorisation period), FTP 4.08 and 4.09(i) (value addition and its 15% minimum), and HBP 4.43(b), 4.46 and 4.47(b) (redemption in ANF 4F within six months).
 
 **The Policy and its Handbook are amended often.** Every figure the tool applies is a named constant in one file (`internal/eo/policy.go`), is shown in the tool with the paragraph it comes from *and how much weight to put on it*, and is **editable** — because an authorisation goes on being governed by the figures that applied to it when it was issued. The tool states the Policy edition and the date the figures were last read on every screen and on every statement it produces. The defaults in this build were read on **24 November 2026**.
+
+### Dated rules the tool applies by date
+
+| Rule | Source | In force | What the tool does |
+|---|---|---|---|
+| A period expiring **1 March to 31 May 2026** — an Advance Authorisation's obligation period, an EPCG block-wise or overall period, original or already extended — is **extended automatically to 31 August 2026**, with no application, fee or endorsement. A composition fee already paid is not refunded. | DGFT **Public Notice 51/2025-26** of 6 March 2026, inserting HBP 2023 paras 4.40(I), 5.13(f) and 5.16(f): <https://pib.gov.in/PressReleasePage.aspx?PRID=2236414>, text at <https://taxguru.in/dgft/dgft-extends-export-obligation-advance-authorisation-epcg-31st-aug-2026.html> (read 22 December 2026; DGFT's own notice list not opened) | 6 March 2026 | An end date (endorsed, derived or as extended) from 1 March to 31 May 2026 becomes 31 August 2026, labelled "extended automatically by DGFT Public Notice 51/2025-26", and exports up to that day count. 28 February and 1 June 2026 are not moved. |
 
 ## Install &amp; run
 

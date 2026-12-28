@@ -659,6 +659,7 @@
     switch (s) {
       case "endorsed": return "endorsed on the authorisation";
       case "extended": return "as extended";
+      case "auto-extended": return "extended automatically by DGFT Public Notice 51/2025-26";
       case "derived": return "derived from the policy figures";
       default: return s || "—";
     }

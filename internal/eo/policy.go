@@ -989,6 +989,10 @@ func (p Policy) Citations() []Citation {
 			"Not from the Policy", confidenceTool,
 			"Practice is not uniform and the authorisation prints the date. The default is the earlier reading, because being wrong in the direction of urgency is the safe direction. Enter the endorsed end date and this convention is not used at all.", true},
 
+		{"autoExtension", "Periods expiring 1 March to 31 May 2026", "extended automatically to 31 August 2026",
+			"DGFT Public Notice 51/2025-26 of 6 March 2026, inserting HBP 2023 paras 4.40(I), 5.13(f) and 5.16(f)", confidenceSourced,
+			"An Advance Authorisation's obligation period, and an EPCG authorisation's block-wise or overall period, original or already extended, that expires on any day from 1 March 2026 to 31 May 2026 runs to 31 August 2026 with no application, fee or endorsement. A composition fee already paid for an extension is not refunded. Dates outside the window are not changed. Read through the PIB release and the notice's text as reproduced by a tax publisher, not on the DGFT's own list; no later general extension was found up to 22 December 2026.", false},
+
 		{"legacy", "Authorisations issued before 1 April 2023", "governed by a different notification, not read for this build",
 			"FTP 2023 para 5.13; HBP 2023 paras 5.16(a) and 4.48", confidenceUnsourced,
 			"Notification 26/2023-Customs defines the Policy as FTP 2023, so it governs FTP 2023 authorisations only. An older authorisation runs under the notification in force when its goods were cleared, whose rate and conditions this build has NOT verified. Read the notification quoted on your own bill of entry and set the figures here to match it.", false},

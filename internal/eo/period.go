@@ -13,7 +13,52 @@ const (
 	SourceDerived DateSource = "derived"
 	// SourceExtended — moved by an extension that has actually been granted.
 	SourceExtended DateSource = "extended"
+	// SourceAutoExtended — moved by a general extension the DGFT granted to
+	// every authorisation whose date fell in a window (AutoExtension below),
+	// with no application. Authoritative unless your own Regional Authority
+	// says otherwise.
+	SourceAutoExtended DateSource = "auto-extended"
 )
+
+// AutoExtension is a general extension the DGFT gave by public notice to every
+// period that expired inside a window, without application, fee or
+// endorsement. It lives here, in one place, with its source.
+type AutoExtension struct {
+	From, To, NewEnd Date
+	Source           string
+}
+
+// AutoExtensions are the general extensions this build knows of.
+//
+// DGFT Public Notice 51/2025-26 of 6 March 2026 inserted HBP 2023 paras
+// 4.40(I), 5.13(f) and 5.16(f): an Advance Authorisation's obligation period,
+// and an EPCG authorisation's block-wise or overall period, original or already
+// extended, that expires on any day from 1 March 2026 to 31 May 2026 is
+// extended to 31 August 2026 automatically. A composition fee already paid is
+// not refunded. Read 22 December 2026 (PIB release PRID=2236414; the notice's
+// text as reproduced by taxguru.in); no later general extension was found.
+var AutoExtensions = []AutoExtension{{
+	From:   MustDate("2026-03-01"),
+	To:     MustDate("2026-05-31"),
+	NewEnd: MustDate("2026-08-31"),
+	Source: "DGFT Public Notice 51/2025-26 of 6 March 2026 (HBP 2023 paras 4.40(I), 5.13(f), 5.16(f))",
+}}
+
+// autoExtend applies AutoExtensions to a period end. before is the end as
+// endorsed or derived, after is the end once any extension the user entered is
+// applied: the notice covers a period "original or already extended", so it
+// applies if either one fell in the window, and it only ever moves an end
+// later.
+func autoExtend(before, after Date) (Date, *AutoExtension) {
+	for i := range AutoExtensions {
+		ax := &AutoExtensions[i]
+		in := func(d Date) bool { return !d.Zero() && d.OnOrAfter(ax.From) && d.OnOrBefore(ax.To) }
+		if (in(before) || in(after)) && after.Before(ax.NewEnd) {
+			return ax.NewEnd, ax
+		}
+	}
+	return after, nil
+}
 
 // Title names the source for the screen.
 func (s DateSource) Title() string {
@@ -22,6 +67,8 @@ func (s DateSource) Title() string {
 		return "as endorsed on the authorisation"
 	case SourceExtended:
 		return "as extended"
+	case SourceAutoExtended:
+		return "extended automatically by DGFT Public Notice 51/2025-26"
 	case SourceDerived:
 		return "derived from the policy figures"
 	default:
@@ -94,6 +141,8 @@ type BlockWindow struct {
 	DerivedEnds  Date `json:"derivedEnds"`
 	EndorsedEnds Date `json:"endorsedEnds"`
 	ExtendedTo   Date `json:"extendedTo"`
+	// AutoExtension names the general extension that moved this block's end.
+	AutoExtension string `json:"autoExtension,omitempty"`
 }
 
 // PeriodPlan is the whole clock for a licence, worked out before any export is
@@ -107,6 +156,8 @@ type PeriodPlan struct {
 	DerivedEnds  Date `json:"derivedEnds"`
 	EndorsedEnds Date `json:"endorsedEnds"`
 	ExtendedTo   Date `json:"extendedTo"`
+	// AutoExtension names the general extension that moved Ends, if one did.
+	AutoExtension string `json:"autoExtension,omitempty"`
 
 	// PeriodMonths is the period the derived end was computed from.
 	PeriodMonths int `json:"periodMonths"`
@@ -165,6 +216,7 @@ func PlanPeriod(l Licence) PeriodPlan {
 	// An overall extension moves the end of the period, but only forward: an
 	// extension cannot shorten an obligation period, and a date entered that
 	// would do so is ignored rather than silently applied.
+	before := plan.Ends
 	for _, ex := range l.Extensions {
 		if ex.Kind != ExtensionOverall {
 			continue
@@ -172,6 +224,9 @@ func PlanPeriod(l Licence) PeriodPlan {
 		if plan.Ends.Zero() || ex.NewEndsOn.After(plan.Ends) {
 			plan.Ends, plan.EndsSource, plan.ExtendedTo = ex.NewEndsOn, SourceExtended, ex.NewEndsOn
 		}
+	}
+	if end, ax := autoExtend(before, plan.Ends); ax != nil {
+		plan.Ends, plan.EndsSource, plan.AutoExtension = end, SourceAutoExtended, ax.Source
 	}
 
 	plan.Blocks = planBlocks(l, p, plan)
@@ -208,8 +263,10 @@ func planBlocks(l Licence, p Policy, plan PeriodPlan) []BlockWindow {
 		last := i == len(p.Blocks)-1
 		if last && !plan.Ends.Zero() {
 			end, source = plan.Ends, plan.EndsSource
+			b.AutoExtension = plan.AutoExtension
 		}
 
+		before := end
 		for _, ex := range l.Extensions {
 			if ex.Kind != ExtensionBlock || ex.BlockNo != rule.No {
 				continue
@@ -217,6 +274,9 @@ func planBlocks(l Licence, p Policy, plan PeriodPlan) []BlockWindow {
 			if end.Zero() || ex.NewEndsOn.After(end) {
 				end, source, b.ExtendedTo = ex.NewEndsOn, SourceExtended, ex.NewEndsOn
 			}
+		}
+		if moved, ax := autoExtend(before, end); ax != nil {
+			end, source, b.AutoExtension = moved, SourceAutoExtended, ax.Source
 		}
 
 		// A block cannot end before the one before it, and no block but the

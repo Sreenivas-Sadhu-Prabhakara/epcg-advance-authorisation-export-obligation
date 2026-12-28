@@ -380,6 +380,14 @@ func TestAutomaticExtensionOfMarchToMay2026(t *testing.T) {
 	if plan := PlanPeriod(l.Normalise()); plan.Ends.String() != "2026-08-31" || plan.EndsSource != SourceAutoExtended {
 		t.Errorf("an extension to 30 April 2026 should be moved to 31 August 2026, got %s (%s)", plan.Ends, plan.EndsSource)
 	}
+	// An April end already extended to July is "as extended" a July end, out
+	// of the window: it stays in July (review, 29 December 2026; the notice's
+	// words are "whether original or as extended ... expiring").
+	l = aa("2026-04-30")
+	l.Extensions = []Extension{{Kind: ExtensionOverall, NewEndsOn: MustDate("2026-07-31")}}
+	if plan := PlanPeriod(l.Normalise()); plan.Ends.String() != "2026-07-31" || plan.EndsSource != SourceExtended || plan.AutoExtension != "" {
+		t.Errorf("an April end extended to 31 July 2026 must stay at 31 July, got %s (%s)", plan.Ends, plan.EndsSource)
+	}
 	l = aa("2026-04-30")
 	l.Extensions = []Extension{{Kind: ExtensionOverall, NewEndsOn: MustDate("2026-10-31")}}
 	if plan := PlanPeriod(l.Normalise()); plan.Ends.String() != "2026-10-31" || plan.EndsSource != SourceExtended {

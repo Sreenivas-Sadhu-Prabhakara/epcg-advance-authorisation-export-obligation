@@ -44,20 +44,19 @@ var AutoExtensions = []AutoExtension{{
 	Source: "DGFT Public Notice 51/2025-26 of 6 March 2026 (HBP 2023 paras 4.40(I), 5.13(f), 5.16(f))",
 }}
 
-// autoExtend applies AutoExtensions to a period end. before is the end as
-// endorsed or derived, after is the end once any extension the user entered is
-// applied: the notice covers a period "original or already extended", so it
-// applies if either one fell in the window, and it only ever moves an end
-// later.
-func autoExtend(before, after Date) (Date, *AutoExtension) {
+// autoExtend applies AutoExtensions to a period end as it now stands, after
+// any extension the user entered. The notice covers a period "(whether
+// original or as extended) expiring" in the window: an end that a granted
+// extension had already moved out of the window is not moved again, so an
+// April end extended to July stays in July.
+func autoExtend(end Date) (Date, *AutoExtension) {
 	for i := range AutoExtensions {
 		ax := &AutoExtensions[i]
-		in := func(d Date) bool { return !d.Zero() && d.OnOrAfter(ax.From) && d.OnOrBefore(ax.To) }
-		if (in(before) || in(after)) && after.Before(ax.NewEnd) {
+		if !end.Zero() && end.OnOrAfter(ax.From) && end.OnOrBefore(ax.To) {
 			return ax.NewEnd, ax
 		}
 	}
-	return after, nil
+	return end, nil
 }
 
 // Title names the source for the screen.
@@ -216,7 +215,6 @@ func PlanPeriod(l Licence) PeriodPlan {
 	// An overall extension moves the end of the period, but only forward: an
 	// extension cannot shorten an obligation period, and a date entered that
 	// would do so is ignored rather than silently applied.
-	before := plan.Ends
 	for _, ex := range l.Extensions {
 		if ex.Kind != ExtensionOverall {
 			continue
@@ -225,7 +223,7 @@ func PlanPeriod(l Licence) PeriodPlan {
 			plan.Ends, plan.EndsSource, plan.ExtendedTo = ex.NewEndsOn, SourceExtended, ex.NewEndsOn
 		}
 	}
-	if end, ax := autoExtend(before, plan.Ends); ax != nil {
+	if end, ax := autoExtend(plan.Ends); ax != nil {
 		plan.Ends, plan.EndsSource, plan.AutoExtension = end, SourceAutoExtended, ax.Source
 	}
 
@@ -266,7 +264,6 @@ func planBlocks(l Licence, p Policy, plan PeriodPlan) []BlockWindow {
 			b.AutoExtension = plan.AutoExtension
 		}
 
-		before := end
 		for _, ex := range l.Extensions {
 			if ex.Kind != ExtensionBlock || ex.BlockNo != rule.No {
 				continue
@@ -275,7 +272,7 @@ func planBlocks(l Licence, p Policy, plan PeriodPlan) []BlockWindow {
 				end, source, b.ExtendedTo = ex.NewEndsOn, SourceExtended, ex.NewEndsOn
 			}
 		}
-		if moved, ax := autoExtend(before, end); ax != nil {
+		if moved, ax := autoExtend(end); ax != nil {
 			end, source, b.AutoExtension = moved, SourceAutoExtended, ax.Source
 		}
 
